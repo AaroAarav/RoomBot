@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    background-color: #060a12;
+  }
+}
+
+/* Equalizer bars for SPEAKING state */
+@keyframes eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.animate-eq-1 {
+  animation: eq-bar 0.75s ease-in-out infinite;
+}
+.animate-eq-2 {
+  animation: eq-bar 0.6s ease-in-out 0.15s infinite;
+}
+.animate-eq-3 {
+  animation: eq-bar 0.85s ease-in-out 0.3s infinite;
+}
+.animate-eq-4 {
+  animation: eq-bar 0.65s ease-in-out 0.1s infinite;
+}
+
+/* Expanding pulse ring for LISTENING state */
+@keyframes orb-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-orb-ring {
+  animation: orb-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-orb-ring-delayed {
+  animation: orb-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) 0.75s infinite;
+}
+
+/* 20-second shrinking progress bar for cancel PIN */
+@keyframes shrink-bar {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-pin-countdown {
+  transform-origin: left center;
+  animation: shrink-bar 20s linear forwards;
+}
+
+/* Wrong PIN shake animation */
+@keyframes pin-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+.animate-shake {
+  animation: pin-shake 0.36s ease-in-out;
+}

@@ -1,0 +1,412 @@
+{
+  "reference_datetime": "2026-12-21T11:15:00+05:30",
+  "timezone": "Asia/Kolkata",
+  "working_hours": "09:00-19:00",
+  "lunch_window": "13:00-14:00",
+  "default_duration_min": 30,
+  "max_duration_min": 120,
+  "max_advance_days": 7,
+  "phrases": [
+    {
+      "id": 1,
+      "phrase": "abhi se ek ghante ke liye",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:15:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear"
+    },
+    {
+      "id": 2,
+      "phrase": "right now for 30 minutes",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T11:15:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear"
+    },
+    {
+      "id": 3,
+      "phrase": "अभी से आधे घंटे के लिए",
+      "lang": "hi",
+      "expected_start_iso": "2026-12-21T11:15:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear"
+    },
+    {
+      "id": 4,
+      "phrase": "paune teen se ek ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T14:45:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (paune teen = 2:45 PM)"
+    },
+    {
+      "id": 5,
+      "phrase": "sava do baje se 45 min",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T14:15:00+05:30",
+      "expected_duration_min": 45,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (sava do = 2:15 PM)"
+    },
+    {
+      "id": 6,
+      "phrase": "dhai baje book karo",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T14:30:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Default 30m duration; read back"
+    },
+    {
+      "id": 7,
+      "phrase": "derh baje se derh ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T13:30:00+05:30",
+      "expected_duration_min": 90,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (1:30 PM, 90 min)"
+    },
+    {
+      "id": 8,
+      "phrase": "sadhe chaar se ek ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T16:30:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (4:30 PM)"
+    },
+    {
+      "id": 9,
+      "phrase": "paune barah se aadha ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:45:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (11:45 AM)"
+    },
+    {
+      "id": 10,
+      "phrase": "sava barah se sava ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T12:15:00+05:30",
+      "expected_duration_min": 75,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (12:15 PM, 75 min)"
+    },
+    {
+      "id": 11,
+      "phrase": "paune do ghante ke liye abhi se",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:15:00+05:30",
+      "expected_duration_min": 105,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (105 min)"
+    },
+    {
+      "id": 12,
+      "phrase": "dhai ghante ke liye abhi se",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:15:00+05:30",
+      "expected_duration_min": 150,
+      "ambiguous": false,
+      "expected_validation_error": "DURATION_TOO_LONG",
+      "note": "Valid parse; rejected by rules (DURATION_TOO_LONG > 120)"
+    },
+    {
+      "id": 13,
+      "phrase": "lunch ke baad ek ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T14:00:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": true,
+      "expected_validation_error": null,
+      "note": "Intentionally ambiguous (mapped to 14:00; must read back)"
+    },
+    {
+      "id": 14,
+      "phrase": "after lunch for 45 minutes",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T14:00:00+05:30",
+      "expected_duration_min": 45,
+      "ambiguous": true,
+      "expected_validation_error": null,
+      "note": "Intentionally ambiguous (mapped to 14:00; must read back)"
+    },
+    {
+      "id": 15,
+      "phrase": "aadhe ghante baad ek ghante ke liye",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:45:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (relative +30m)"
+    },
+    {
+      "id": 16,
+      "phrase": "in 15 minutes for half an hour",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T11:30:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (relative +15m)"
+    },
+    {
+      "id": 17,
+      "phrase": "teen baje se chaar baje tak",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T15:00:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (3-4 PM via working hours)"
+    },
+    {
+      "id": 18,
+      "phrase": "at 4 for an hour",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T16:00:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (4 PM via working hours)"
+    },
+    {
+      "id": 19,
+      "phrase": "12 se 1:30",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T12:00:00+05:30",
+      "expected_duration_min": 90,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (noon to 1:30 PM)"
+    },
+    {
+      "id": 20,
+      "phrase": "kal subah das baje, 1 hour",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-22T10:00:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (tomorrow 10:00 AM)"
+    },
+    {
+      "id": 21,
+      "phrase": "tomorrow at 11:30 for 45 mins",
+      "lang": "en",
+      "expected_start_iso": "2026-12-22T11:30:00+05:30",
+      "expected_duration_min": 45,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear"
+    },
+    {
+      "id": 22,
+      "phrase": "परसों दोपहर दो बजे से एक घंटा",
+      "lang": "hi",
+      "expected_start_iso": "2026-12-23T14:00:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (day after tomorrow, Wed)"
+    },
+    {
+      "id": 23,
+      "phrase": "parso paune paanch baje",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-23T16:45:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (Wed 4:45 PM, default 30m)"
+    },
+    {
+      "id": 24,
+      "phrase": "aaj shaam paanch baje",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T17:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (5:00 PM)"
+    },
+    {
+      "id": 25,
+      "phrase": "aaj shaam ko ek ghanta",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T17:00:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": true,
+      "expected_validation_error": null,
+      "note": "Intentionally ambiguous ('shaam ko' has no exact hour; low confidence)"
+    },
+    {
+      "id": 26,
+      "phrase": "this Friday 3 PM to 4:30 PM",
+      "lang": "en",
+      "expected_start_iso": "2026-12-25T15:00:00+05:30",
+      "expected_duration_min": 90,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (Fri Dec 25)"
+    },
+    {
+      "id": 27,
+      "phrase": "agle Tuesday 11 baje",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-22T11:00:00+05:30",
+      "alt_start_iso": "2026-12-29T11:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": true,
+      "expected_validation_error": null,
+      "note": "Intentionally ambiguous (tomorrow vs. next week; must read back date)"
+    },
+    {
+      "id": 28,
+      "phrase": "next Monday 10 AM",
+      "lang": "en",
+      "expected_start_iso": "2026-12-28T10:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (+7 days, within MAX_ADVANCE_DAYS=7)"
+    },
+    {
+      "id": 29,
+      "phrase": "kal 6:30 se 7:30",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-22T18:30:00+05:30",
+      "expected_duration_min": 60,
+      "ambiguous": false,
+      "expected_validation_error": "OUTSIDE_WORKING_HOURS",
+      "note": "Valid parse; rejected (OUTSIDE_WORKING_HOURS, ends 19:30 > 19:00)"
+    },
+    {
+      "id": 30,
+      "phrase": "subah das baje book karo",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T10:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": true,
+      "expected_validation_error": "IN_THE_PAST",
+      "note": "Intentionally ambiguous (10 AM today is past; rules reject IN_THE_PAST, prompt asks if they meant tomorrow)"
+    },
+    {
+      "id": 31,
+      "phrase": "at 9 for 30 minutes",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T09:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": true,
+      "expected_validation_error": "IN_THE_PAST",
+      "note": "Intentionally ambiguous (9 AM past; 9 PM outside hours; clarify tomorrow 9 AM)"
+    },
+    {
+      "id": 32,
+      "phrase": "7 baje book karo",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T19:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": true,
+      "expected_validation_error": "OUTSIDE_WORKING_HOURS",
+      "note": "Intentionally ambiguous (7 AM past, 7 PM end of hours -> OUTSIDE_WORKING_HOURS)"
+    },
+    {
+      "id": 33,
+      "phrase": "raat 9 baje",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T21:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": "OUTSIDE_WORKING_HOURS",
+      "note": "Valid parse; rejected (OUTSIDE_WORKING_HOURS)"
+    },
+    {
+      "id": 34,
+      "phrase": "5 minute ke liye abhi",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:15:00+05:30",
+      "expected_duration_min": 5,
+      "ambiguous": false,
+      "expected_validation_error": "DURATION_TOO_SHORT",
+      "note": "Valid parse; rejected (DURATION_TOO_SHORT < 15)"
+    },
+    {
+      "id": 35,
+      "phrase": "15 days from now at 2 PM",
+      "lang": "en",
+      "expected_start_iso": "2027-01-05T14:00:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": "BEYOND_ADVANCE_WINDOW",
+      "note": "Valid parse; rejected (BEYOND_ADVANCE_WINDOW > 7)"
+    },
+    {
+      "id": 36,
+      "phrase": "sadhe gyarah se barah",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T11:30:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (11:30 AM-12:00 PM)"
+    },
+    {
+      "id": 37,
+      "phrase": "do ghante baad, 2 ghante ke liye",
+      "lang": "hinglish",
+      "expected_start_iso": "2026-12-21T13:15:00+05:30",
+      "expected_duration_min": 120,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (1:15 PM-3:15 PM, max allowed 120m)"
+    },
+    {
+      "id": 38,
+      "phrase": "quarter past three for 20 mins",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T15:15:00+05:30",
+      "expected_duration_min": 20,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (3:15 PM, 20 min)"
+    },
+    {
+      "id": 39,
+      "phrase": "quarter to five, half hour",
+      "lang": "en",
+      "expected_start_iso": "2026-12-21T16:45:00+05:30",
+      "expected_duration_min": 30,
+      "ambiguous": false,
+      "expected_validation_error": null,
+      "note": "Clear (4:45 PM, 30 min)"
+    },
+    {
+      "id": 40,
+      "phrase": "room chahiye thodi der ke liye",
+      "lang": "hinglish",
+      "expected_start_iso": null,
+      "expected_duration_min": null,
+      "ambiguous": true,
+      "expected_validation_error": "MISSING_START_TIME",
+      "note": "Intentionally ambiguous (no start or duration; ask clarifying question)"
+    }
+  ]
+}
