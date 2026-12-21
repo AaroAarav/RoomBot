@@ -1,17 +1,24 @@
 # RoomBot
 
-A voice-driven meeting-room kiosk (Hindi / Hinglish / English) built on **React (Vite + Tailwind CSS)**, **FastAPI (`--workers 1`)**, **SQLite (WAL mode)**, and a **local SQLite calendar with one-tap RFC 5545 `.ics` invites** (works directly with Google Calendar, Apple Calendar, and Outlook).
+A voice-driven meeting-room kiosk (**Hindi · Hinglish · English**) built with **React (Vite + Tailwind CSS)**, **FastAPI**, and **SQLite (WAL mode)**. Walk up to any room tablet, tap once, speak naturally (*"paune teen se ek ghante ke liye"* or *"this room for an hour at 3 pm"*), and reserve the room in seconds — with automatic no-show release, Telegram alerts, and one-tap `.ics` calendar invites.
 
-> **Design Principle:** *The LLM proposes, plain code disposes.* The LLM only extracts structured `Intent` JSON and phrases short spoken replies; deterministic Python (`timeparse.py`, `availability.py`, `people.py`, `booking_fsm.py`) owns time validation, conflict detection, alternative ranking (max 2), per-room `asyncio.Lock` + re-check-before-create, state transitions, and 4-digit `cancel_code` verification.
+- **Live App:** [https://roombot-bnw3.onrender.com/](https://roombot-bnw3.onrender.com/) (or jump directly to [`/kiosk/boardroom-b`](https://roombot-bnw3.onrender.com/kiosk/boardroom-b))
+- **Demo Video:** [Watch Live Walkthrough (Google Drive)](https://drive.google.com/file/d/1ZzC1A96cNXgyrZCzYaiwi4ALYWA2tj60/view?usp=sharing)
+- **Design Doc & Failure Log:** [DESIGN.md](DESIGN.md) · [docs/FAILURE_LOG.md](docs/FAILURE_LOG.md)
 
 ---
 
-## Live Deployment, Demo Video & Screenshots
+## What It Does
 
-- **Live Kiosk App (Render):** [https://roombot-bnw3.onrender.com/](https://roombot-bnw3.onrender.com/) (or open `/kiosk/boardroom-b` directly)
-- **Watch Demo Video:** [RoomBot Live Voice Kiosk Demo (Google Drive)](https://drive.google.com/file/d/1ZzC1A96cNXgyrZCzYaiwi4ALYWA2tj60/view?usp=sharing)
+- **Natural Voice Booking (Hindi / Hinglish / English):** Push-to-talk audio (`MediaRecorder` with `webm`/`mp4` fallback) transcribed via Whisper with a Hinglish/Indian-name vocabulary prompt and silence/hallucination filtering.
+- **Proactive Conflict Resolution:** Detects overlaps and capacity mismatches, ranking and presenting at most **2 actionable alternatives** (other room at exact time, next free slot, or shortened slot ≥ 15 min) by voice and tappable cards.
+- **Ghost-Booking Auto-Release:** Background scheduler transitions `CONFIRMED → AWAITING_CHECKIN` at start time, sends mid-grace Telegram reminders, and auto-releases unchecked bookings (`RELEASED`) after the grace window (`DEMO_TIME_SCALE=10` compresses 10 min → 60 s for live demos).
+- **Second-Factor Cancellation:** Generates a 4-digit `cancel_code` at confirmation (displayed with a 20s auto-hide bar and sent to Telegram); cancellations are verified strictly in Python, immune to prompt injection.
+- **Universal Calendar Invites (`.ics`) & Touch Fallback:** Every booking exposes a strict RFC 5545 `GET /api/bookings/{id}/ics` invite (Google Calendar / Apple Calendar / Outlook), and a touch time-picker opens automatically after 2 voice failures or mic denial.
 
-### Kiosk UI Highlights
+---
+
+## Screenshots
 
 | Room Selector | Kiosk Display & Timeline |
 |---|---|
@@ -27,140 +34,62 @@ A voice-driven meeting-room kiosk (Hindi / Hinglish / English) built on **React 
 
 ---
 
-## 1. Quickstart (Runs Immediately in Local Mode)
+## Engineering & Architecture
 
-### Backend
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe scripts\seed.py
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --workers 1 --host 0.0.0.0 --port 8000
-```
+> **Core Principle: *The LLM proposes, plain code disposes.***
 
-> Always run uvicorn with `--workers 1` so the in-process per-room `asyncio.Lock` and background scheduler stay single-writer.
-
-### Frontend
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-Open `http://localhost:5173` (or directly `http://localhost:5173/kiosk/boardroom-b`).
+- **Deterministic Rules Boundary:** The LLM only extracts a validated Pydantic `Intent` JSON (with 1 automatic repair retry on schema error). All time/working-hours validation (`timeparse.py`), conflict ranking (`availability.py`), fuzzy name resolution with duplicate-name disambiguation (`people.py`), state transitions, and 4-digit PIN checks (`booking_fsm.py`) run in pure, unit-tested Python.
+- **Double-Booking Race Safety:** `confirm_booking()` acquires an in-process per-room `asyncio.Lock`, re-checks free/busy inside the lock, and commits atomically (`WHERE status = 'PROPOSED'`). Verified by `test_race_condition.py`.
+- **Low-Latency Voice Pipeline:** Standard states (`CONFIRMING`, `DONE`, `OPTIONS`, `CHECKIN`, `CANCELLED`, validation errors) use deterministic Hinglish/English reply templates instead of a second LLM call, paired with speech-formatted browser TTS (`"3, 3, 8, 9"` for PINs, `"4 PM to 5 PM"` for time ranges).
+- **Swappable Provider Adapters:** STT (`groq_whisper` / `sarvam`), LLM (`groq` / `gemini_flash`), TTS (`browser` / `sarvam`), Calendar (`LocalCalendarAdapter` behind `free_busy`/`create_event`/`update_event_end`/`delete_event` so Google Calendar or Microsoft Graph plugs in cleanly), and Notifications (`telegram` / `console`) live behind narrow async interfaces in `backend/app/providers/`.
+- **Observability & Metrics:** Every turn, proposal, read-back catch, race loss, and no-show release is logged to SQLite `event_log` (transcripts only, never audio), powering `/api/events` and `/api/metrics`.
 
 ---
 
-## 2. Calendar Architecture & Provider Configuration (`.env`)
+## Project Structure
 
-RoomBot uses a **local SQLite calendar** (`LocalCalendarAdapter`) paired with **one-tap `.ics` calendar invites** (`GET /api/bookings/{id}/ics`) so walk-up users can add any confirmed booking to Google Calendar, Apple Calendar, or Outlook without requiring workspace-wide OAuth or service-account setup. Because all calendar operations go through the narrow async adapter in `backend/app/providers/calendar.py` (`free_busy`, `create_event`, `update_event_end`, `delete_event`), Google Calendar API or Microsoft Graph can be plugged in later without changing any core booking or FSM code.
-
-Copy `.env.example` to `.env` at the repository root and populate the keys you want to activate:
-
-```env
-# Voice STT (Groq Whisper large-v3-turbo with Hinglish + Indian names prompt)
-STT_PROVIDER=groq_whisper
-GROQ_API_KEY=...
-
-# Intent Extraction (Groq default, Gemini Flash optional)
-LLM_PROVIDER=groq
-GEMINI_API_KEY=
-
-# TTS (browser speechSynthesis by default; optional Sarvam Bulbul)
-TTS_PROVIDER=browser
-SARVAM_API_KEY=
-
-# Notifications (Telegram Bot API or console logger)
-NOTIFY_PROVIDER=telegram
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_DEFAULT_CHAT_ID=...
+```text
+RoomBot/
+├── DESIGN.md                        # Full architecture, state machines, schemas & trade-offs
+├── Dockerfile                       # Multi-stage build (React dist served by FastAPI)
+├── docs/
+│   ├── FAILURE_LOG.md               # Real failures caught during live testing & fixes
+│   ├── eval/time_phrases.json       # 40-phrase Hindi/Hinglish/English time eval set
+│   └── screenshots/                 # Kiosk UI & Telegram screenshots
+├── backend/
+│   ├── app/
+│   │   ├── main.py                  # FastAPI app, rate limiter, lifespan auto-seed & SPA mount
+│   │   ├── db.py                    # SQLite (WAL) DDL, UTC ISO-8601 helpers & queries
+│   │   ├── schemas.py               # Pydantic v2 Intent & API contracts
+│   │   ├── scheduler.py             # Async tick loop (check-in, reminders, no-show release)
+│   │   ├── logging.py               # Canonical event_log kinds & 5 SQL metrics queries
+│   │   ├── api/                     # /api/turn, /api/rooms, /api/bookings, /api/health|events|metrics
+│   │   ├── core/                    # timeparse, availability, people, booking_fsm, orchestrator
+│   │   ├── prompts/                 # Versioned intent_v1.txt & reply_v1.txt
+│   │   └── providers/               # Swappable stt, llm, tts, calendar, notify adapters
+│   ├── scripts/                     # seed.py, eval_time_phrases.py
+│   └── tests/                       # 32 pytest tests (unit, race-condition, API integration)
+└── frontend/
+    └── src/
+        ├── pages/Kiosk.jsx          # 8-state useReducer kiosk machine
+        ├── hooks/                   # useRecorder, useAudioPlayer, useRoomStatus (5s poll)
+        └── components/              # StatusBanner, TalkButton, TranscriptSubtitle, OptionsPanel,
+                                     # CheckInPanel, ScheduleList, TimePickerFallback, CancelModal
 ```
 
 ---
 
-## 3. Ghost-Booking Auto-Release Demo (`DEMO_TIME_SCALE=10`)
+## Verification & Local Run
 
-To demonstrate no-show auto-release in 60 seconds instead of 10 minutes:
-
-1. Set in `.env`:
-   ```env
-   CHECKIN_GRACE_MIN=10
-   DEMO_TIME_SCALE=10
-   SCHEDULER_TICK_SEC=5
-   ```
-2. Restart the backend (`uvicorn app.main:app --workers 1 --port 8000`).
-3. Open `/kiosk/boardroom-b` and book a slot starting **"abhi se"** (right now). Confirm the booking.
-4. Do **not** tap **Check In**:
-   - **T+5s:** Banner turns amber (`AWAITING_CHECKIN`) with a live `00:55` countdown and check-in notification fires.
-   - **T+30s:** Mid-grace reminder notification fires (`checkin_reminder_sent`).
-   - **T+65s:** Booking transitions to `RELEASED`, the slot is freed immediately, release notice fires, and the kiosk banner returns to green **FREE NOW**.
-
----
-
-## 4. Deploy on Render (Single Web Service)
-
-RoomBot ships with a multi-stage `Dockerfile` where **FastAPI serves both `/api/*` and the built React app (`frontend/dist`)** on a single port, and automatically initializes & seeds `roombot.db` on cold start.
-
-1. Create a **New Web Service** on Render connected to this repository.
-2. Select **Runtime: Docker** (uses the root `Dockerfile` automatically).
-3. Add these environment variables in Render:
-   ```env
-   TIMEZONE=Asia/Kolkata
-   WORKING_HOURS=09:00-19:00
-   DEFAULT_DURATION_MIN=30
-   MAX_DURATION_MIN=120
-   MAX_ADVANCE_DAYS=7
-   CHECKIN_GRACE_MIN=10
-   PROPOSAL_TTL_SEC=60
-   SCHEDULER_TICK_SEC=30
-   DEMO_TIME_SCALE=1
-   RATE_LIMIT_PER_MIN=12
-
-   STT_PROVIDER=groq_whisper
-   LLM_PROVIDER=groq
-   TTS_PROVIDER=browser
-   NOTIFY_PROVIDER=telegram
-
-   GROQ_API_KEY=<your-groq-api-key>
-   TELEGRAM_BOT_TOKEN=<your-bot-token>
-   TELEGRAM_DEFAULT_CHAT_ID=<your-chat-id>
-   ```
-4. Deploy — Render provides HTTPS out of the box, so mobile/tablet microphones work immediately at `https://<your-app>.onrender.com/kiosk/boardroom-b`.
-
----
-
-## 5. Mobile Tablet Testing Over HTTPS (Local Dev)
-
-Mobile Chrome and iOS Safari block `navigator.mediaDevices.getUserMedia` on plain `http://192.168.x.x` LAN URLs. Expose the Vite dev server (which proxies `/api` to FastAPI on port `8000`) via an HTTPS tunnel:
-
-### Option A: Cloudflare Tunnel (no account required)
 ```powershell
-cloudflared tunnel --url http://localhost:5173
+# Run all 32 unit, race-condition, and API integration tests
+cd backend && .\.venv\Scripts\python.exe -m pytest tests/ -v
+
+# Start backend (auto-seeds 3 rooms + 10 people on startup)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --workers 1 --port 8000
+
+# Start frontend dev server (optional; FastAPI also serves frontend/dist directly)
+cd frontend && npm install && npm run dev
 ```
 
-### Option B: ngrok
-```powershell
-ngrok http 5173
-```
-
-Open the resulting `https://...` URL on your phone or tablet and navigate to `/kiosk/boardroom-b`.
-
----
-
-## 6. Tests & Evaluation
-
-### Unit, Race-Condition & API Integration Tests
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m pytest tests/ -v
-```
-
-### 40-Phrase Hinglish / Hindi / English Time Eval
-```powershell
-backend\.venv\Scripts\python.exe backend\scripts\eval_time_phrases.py
-```
-
-### Observability Endpoints
-- `GET /api/health` — provider config & `calendar_mode` (`local_ics`)
-- `GET /api/events?limit=50` — structured `event_log` stream
-- `GET /api/metrics` — SQL metrics (first-attempt parse accuracy, turns/booking, time-to-confirm, read-back catch rate, release success rate)
+Copy `.env.example` to `.env` to add `GROQ_API_KEY` (Whisper STT + LLM) and optional `TELEGRAM_BOT_TOKEN` / `TELEGRAM_DEFAULT_CHAT_ID`.
