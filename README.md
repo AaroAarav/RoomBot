@@ -6,8 +6,9 @@ A voice-driven meeting-room kiosk (Hindi / Hinglish / English) built on **React 
 
 ---
 
-## Demo Video & Screenshots
+## Live Deployment, Demo Video & Screenshots
 
+- **Live Kiosk App (Render):** [https://roombot-bnw3.onrender.com/](https://roombot-bnw3.onrender.com/) (or open `/kiosk/boardroom-b` directly)
 - **Watch Demo Video:** [RoomBot Live Voice Kiosk Demo (Google Drive)](https://drive.google.com/file/d/1ZzC1A96cNXgyrZCzYaiwi4ALYWA2tj60/view?usp=sharing)
 
 ### Kiosk UI Highlights
@@ -19,6 +20,10 @@ A voice-driven meeting-room kiosk (Hindi / Hinglish / English) built on **React 
 | Booking Confirmation & 4-Digit Cancel PIN | Touch Fallback Time Picker |
 |---|---|
 | ![Booking Confirmation](docs/screenshots/confirmation.png) | ![Touch Fallback Picker](docs/screenshots/manual.png) |
+
+### Telegram Notifications (Confirmations, Cancel PINs & Check-In Alerts)
+
+![Telegram Notifications](docs/screenshots/telegram.png)
 
 ---
 
