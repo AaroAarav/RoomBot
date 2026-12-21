@@ -373,8 +373,39 @@ async def extract_intent(transcript: str, context: dict) -> dict:
         return Intent(action="unknown", confidence=0.0).model_dump()
 
 
+STANDARD_TEMPLATE_EVENTS = frozenset({
+    "booking_proposed",
+    "booking_confirmed",
+    "slot_conflict",
+    "capacity_exceeded",
+    "slot_taken_race",
+    "repeat_request",
+    "fallback_ui",
+    "person_ambiguous",
+    "proposal_rejected",
+    "proposal_expired",
+    "checked_in",
+    "no_checkin_pending",
+    "ended_early",
+    "no_active_meeting",
+    "cancel_needs_pin",
+    "cancel_invalid_pin",
+    "booking_cancelled",
+    "no_booking_to_cancel",
+    "status_free",
+    "status_free_until",
+    "status_busy",
+    "validation_error",
+})
+
+
 async def phrase_reply(state: str, facts: dict, language: str) -> str:
-    """Phrase a concise <=25 word spoken reply in user's language."""
+    """Use deterministic templates for all standard states to cut voice latency;
+    fall back to LLM phrasing only for unusual freeform replies."""
+    ev = (facts or {}).get("event", "")
+    if ev in STANDARD_TEMPLATE_EVENTS or state in ("CONFIRMING", "DONE", "OPTIONS", "CHECKIN", "COMPLETED", "CANCELLED"):
+        return _template_phrase_reply(state, facts, language)
+
     prompt = (
         REPLY_PROMPT_TEMPLATE
         .replace("{{STATE}}", state)

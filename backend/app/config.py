@@ -31,8 +31,6 @@ class Settings(BaseSettings):
     DATABASE_PATH: str = "./roombot.db"
 
     # Providers
-    CALENDAR_MODE: str = "local"  # google | local
-    GOOGLE_SERVICE_ACCOUNT_JSON: str = "./secrets/service-account.json"
     STT_PROVIDER: str = "groq_whisper"  # groq_whisper | sarvam | deepgram
     LLM_PROVIDER: str = "gemini_flash"  # gemini_flash | groq | openai
     TTS_PROVIDER: str = "browser"  # browser | sarvam
@@ -42,6 +40,7 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     SARVAM_API_KEY: str = ""
     TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_DEFAULT_CHAT_ID: str = ""
 
 
 @lru_cache

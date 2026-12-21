@@ -13,7 +13,7 @@ async def send(person: dict, message: str) -> bool:
     cfg = get_settings()
     provider = cfg.NOTIFY_PROVIDER.lower()
     name = (person or {}).get("full_name") or (person or {}).get("guest_name") or "Guest"
-    chat_id = (person or {}).get("telegram_chat_id")
+    chat_id = (person or {}).get("telegram_chat_id") or cfg.TELEGRAM_DEFAULT_CHAT_ID
 
     if provider == "telegram" and cfg.TELEGRAM_BOT_TOKEN and chat_id:
         url = f"https://api.telegram.org/bot{cfg.TELEGRAM_BOT_TOKEN}/sendMessage"

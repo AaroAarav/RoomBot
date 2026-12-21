@@ -1,86 +1,19 @@
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime
-from pathlib import Path
-from typing import Optional
 import uuid
 
 from app.db import parse_utc
 from app.providers.interfaces import Interval
 
-SCOPES = ["https://www.googleapis.com/auth/calendar"]
-
-
-class GoogleCalendarAdapter:
-    def __init__(self, key_path: str):
-        from google.oauth2 import service_account
-        from googleapiclient.discovery import build
-
-        creds = service_account.Credentials.from_service_account_file(key_path, scopes=SCOPES)
-        self.service = build("calendar", "v3", credentials=creds, cache_discovery=False)
-
-    async def free_busy(self, calendar_id: str, start_utc: datetime, end_utc: datetime) -> list[Interval]:
-        body = {
-            "timeMin": start_utc.isoformat(),
-            "timeMax": end_utc.isoformat(),
-            "items": [{"id": calendar_id}],
-        }
-        res = await asyncio.to_thread(lambda: self.service.freebusy().query(body=body).execute())
-        busy = res["calendars"][calendar_id].get("busy", [])
-        return [
-            Interval(parse_utc(b["start"]), parse_utc(b["end"]))
-            for b in busy
-        ]
-
-    async def create_event(
-        self,
-        calendar_id: str,
-        summary: str,
-        description: str,
-        start_utc: datetime,
-        end_utc: datetime,
-    ) -> str:
-        body = {
-            "summary": summary,
-            "description": description,
-            "start": {"dateTime": start_utc.isoformat()},
-            "end": {"dateTime": end_utc.isoformat()},
-        }
-        ev = await asyncio.to_thread(
-            lambda: self.service.events().insert(calendarId=calendar_id, body=body).execute()
-        )
-        return ev["id"]
-
-    async def update_event_end(self, calendar_id: str, event_id: str, new_end_utc: datetime) -> None:
-        body = {"end": {"dateTime": new_end_utc.isoformat()}}
-        await asyncio.to_thread(
-            lambda: self.service.events().patch(calendarId=calendar_id, eventId=event_id, body=body).execute()
-        )
-
-    async def delete_event(self, calendar_id: str, event_id: str) -> None:
-        await asyncio.to_thread(
-            lambda: self.service.events().delete(calendarId=calendar_id, eventId=event_id).execute()
-        )
-
-    async def get_event(self, calendar_id: str, event_id: str) -> Optional[Interval]:
-        try:
-            ev = await asyncio.to_thread(
-                lambda: self.service.events().get(calendarId=calendar_id, eventId=event_id).execute()
-            )
-            if ev.get("status") == "cancelled":
-                return None
-            s = ev.get("start", {}).get("dateTime")
-            e = ev.get("end", {}).get("dateTime")
-            if not s or not e:
-                return None
-            return Interval(start=parse_utc(s), end=parse_utc(e), event_id=event_id, summary=ev.get("summary"))
-        except Exception:
-            return None
-
 
 class LocalCalendarAdapter:
-    """SQLite-backed fallback calendar adapter for CALENDAR_MODE=local (§14.4)."""
+    """SQLite-backed calendar adapter with RFC 5545 .ics invite export.
+
+    Implements the standard RoomBot calendar interface (free_busy, create_event,
+    update_event_end, delete_event) so an external calendar provider (e.g. Google
+    Calendar or Microsoft Graph) can be swapped in without touching core logic.
+    """
 
     def __init__(self, db):
         self.db = db
@@ -123,12 +56,5 @@ class LocalCalendarAdapter:
         return None
 
 
-def build_calendar_adapter(cfg, db):
-    if cfg.CALENDAR_MODE.lower() == "google":
-        key_path = Path(cfg.GOOGLE_SERVICE_ACCOUNT_JSON)
-        if not key_path.is_absolute():
-            backend_dir = Path(__file__).resolve().parents[2]
-            key_path = (backend_dir / key_path).resolve()
-        if key_path.exists():
-            return GoogleCalendarAdapter(str(key_path))
+def build_calendar_adapter(cfg, db) -> LocalCalendarAdapter:
     return LocalCalendarAdapter(db)

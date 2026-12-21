@@ -29,14 +29,13 @@ async def get_metrics(request: Request):
 
 @router.get("/health")
 async def get_health(request: Request):
-    db = request.app.state.db
     cfg = request.app.state.cfg
     return {
         "status": "ok",
-        "calendar_mode": cfg.CALENDAR_MODE,
+        "calendar_mode": "local_ics",
         "stt_provider": cfg.STT_PROVIDER,
         "llm_provider": cfg.LLM_PROVIDER,
         "tts_provider": cfg.TTS_PROVIDER,
+        "notify_provider": cfg.NOTIFY_PROVIDER,
         "demo_time_scale": cfg.DEMO_TIME_SCALE,
-        "pending_sync_count": db.count_pending_sync(),
     }

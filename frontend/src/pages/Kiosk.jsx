@@ -309,7 +309,7 @@ export default function Kiosk() {
     }
   };
 
-  const handleFallbackSubmit = async (structuredText) => {
+  const handleFallbackSubmit = async ({ structuredText, displayLabel }) => {
     dispatch({ type: 'CLOSE_FALLBACK' });
     dispatch({ type: 'START_THINKING' });
     try {
@@ -319,7 +319,7 @@ export default function Kiosk() {
         sessionId: state.sessionId,
         languageHint: 'en',
       });
-      handleTurnResult(res);
+      handleTurnResult({ ...res, transcript: displayLabel });
     } catch (err) {
       dispatch({ type: 'SET_ERROR', message: err.message || 'Booking request failed' });
     }

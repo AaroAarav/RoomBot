@@ -119,8 +119,9 @@ async def api_booking_ics(booking_id: str, request: Request):
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
     ics_content = generate_ics(booking)
+    filename = f"roombot-{booking['room_id']}-{booking_id[:8]}.ics"
     return Response(
         content=ics_content,
-        media_type="text/calendar",
-        headers={"Content-Disposition": f'attachment; filename="roombot-{booking_id[:8]}.ics"'},
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

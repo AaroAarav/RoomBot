@@ -7,10 +7,8 @@ from app.config import get_settings
 from app.providers.interfaces import Transcript
 
 HINGLISH_WHISPER_PROMPT = (
-    "Meeting room booking kiosk in India. Common Hinglish and Hindi terms: "
-    "paune, sava, dhai, derh, sadhe, aadha, baje, ghanta, ghante, minute, "
-    "abhi se, kal, parso, lunch ke baad, log, room, Huddle A, Boardroom B, Studio C, "
-    "haan, nahi, confirm, cancel, check in, meeting khatam."
+    "Huddle A, Boardroom B, Studio C, paune, sava, dhai, derh, sadhe, "
+    "baje, ghanta, minute, book, cancel, check in, Aarav, Priya, Rohan, Ananya, Vikram"
 )
 
 # Known Whisper hallucination phrases on silence / corridor noise (§12 #14)

@@ -9,7 +9,8 @@ from typing import Optional
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api import bookings, ops, rooms, turn
 from app.config import Settings, get_settings
@@ -70,6 +71,10 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # Idempotent schema init + seed for ephemeral filesystems (e.g. Render free tier)
+        app.state.db.init_schema()
+        app.state.db.seed_if_empty()
+
         stop_event = asyncio.Event()
         task = None
         if start_scheduler:
@@ -118,6 +123,22 @@ def create_app(
     app.include_router(bookings.router)
     app.include_router(turn.router)
     app.include_router(ops.router)
+
+    # Serve built React SPA from ../frontend/dist when present (single-service Render deploy)
+    frontend_dist = (Path(__file__).resolve().parents[2] / "frontend" / "dist").resolve()
+    if frontend_dist.exists() and (frontend_dist / "index.html").exists():
+        assets_dir = frontend_dist / "assets"
+        if assets_dir.exists():
+            app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_spa(full_path: str):
+            if full_path == "api" or full_path.startswith("api/"):
+                return JSONResponse(status_code=404, content={"detail": "Not found"})
+            candidate = (frontend_dist / full_path).resolve()
+            if full_path and candidate.is_file() and frontend_dist in candidate.parents:
+                return FileResponse(str(candidate))
+            return FileResponse(str(frontend_dist / "index.html"))
 
     return app
 

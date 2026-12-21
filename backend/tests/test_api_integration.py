@@ -60,7 +60,7 @@ def _tomorrow_slot_iso(hour: int = 14, minute: int = 0) -> str:
 def _make_client(llm_responses: list[dict], *, calendar=None, rate_limit: int = 100):
     db = Database(":memory:")
     seed_database(db)
-    cfg = Settings(CALENDAR_MODE="local", TTS_PROVIDER="browser", NOTIFY_PROVIDER="console", RATE_LIMIT_PER_MIN=rate_limit)
+    cfg = Settings(TTS_PROVIDER="browser", NOTIFY_PROVIDER="console", RATE_LIMIT_PER_MIN=rate_limit)
     cal = calendar or LocalCalendarAdapter(db)
     app = create_app(
         cfg=cfg,
@@ -97,10 +97,19 @@ def test_happy_path_book_and_confirm():
     assert d2["booking"]["status"] == "CONFIRMED"
     assert d2["booking"]["cancel_code"] and len(d2["booking"]["cancel_code"]) == 4
 
-    # .ics export works
-    ics = client.get(f"/api/bookings/{d2['booking']['id']}/ics")
+    # .ics export works and is strict RFC 5545
+    booking_id = d2["booking"]["id"]
+    ics = client.get(f"/api/bookings/{booking_id}/ics")
     assert ics.status_code == 200
-    assert "BEGIN:VCALENDAR" in ics.text
+    assert "text/calendar" in ics.headers["content-type"]
+    assert f"roombot-boardroom-b-{booking_id[:8]}.ics" in ics.headers["content-disposition"]
+    raw_ics = ics.content.decode("utf-8")
+    assert "\r\n" in raw_ics
+    assert "BEGIN:VCALENDAR\r\n" in raw_ics
+    assert "PRODID:-//RoomBot//Kiosk//EN\r\n" in raw_ics
+    assert "METHOD:PUBLISH\r\n" in raw_ics
+    assert "SUMMARY:RoomBot: Boardroom B (Rohan Verma)\r\n" in raw_ics
+    assert "LOCATION:Boardroom B\r\n" in raw_ics
 
 
 def test_conflict_returns_max_2_options_and_tap_opt1_proposes():
@@ -154,13 +163,12 @@ def test_two_consecutive_low_confidence_turns_trigger_fallback_ui():
     assert r2.json()["needs_fallback_ui"] is True
 
 
-@pytest.mark.asyncio
-async def test_calendar_failure_sets_pending_sync_and_scheduler_retries():
+def test_calendar_adapter_failure_still_commits_local_booking():
     db = Database(":memory:")
     seed_database(db)
     flaky = FlakyCalendar(db)
     slot = _tomorrow_slot_iso(11, 0)
-    cfg = Settings(CALENDAR_MODE="local", TTS_PROVIDER="browser", NOTIFY_PROVIDER="console")
+    cfg = Settings(TTS_PROVIDER="browser", NOTIFY_PROVIDER="console")
     app = create_app(
         cfg=cfg,
         db=db,
@@ -178,14 +186,8 @@ async def test_calendar_failure_sets_pending_sync_and_scheduler_retries():
 
     r_conf = client.post(f"/api/bookings/{booking_id}/confirm", json={"person_name": "Rohan Verma"})
     assert r_conf.status_code == 200
+    assert r_conf.json()["status"] == "CONFIRMED"
     assert r_conf.json()["sync_state"] == "pending_sync"
-
-    # Now calendar recovers -> scheduler_tick retries and marks synced
-    flaky.should_fail = False
-    await scheduler_tick(db, flaky, None, cfg, datetime.now(timezone.utc))
-    updated = db.get_booking(booking_id)
-    assert updated["sync_state"] == "synced"
-    assert updated["calendar_event_id"] is not None
 
 
 def test_cancel_wrong_pin_403_and_right_pin_200():
@@ -213,6 +215,7 @@ def test_health_and_events_endpoints():
     h = client.get("/api/health")
     assert h.status_code == 200
     assert h.json()["status"] == "ok"
+    assert h.json()["calendar_mode"] == "local_ics"
 
     rooms = client.get("/api/rooms")
     assert rooms.status_code == 200

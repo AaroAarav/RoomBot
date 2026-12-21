@@ -1,76 +1,12 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime
 import logging
 
 from app.db import parse_utc, utc_now
 
 logger = logging.getLogger("roombot.scheduler")
-
-
-async def retry_calendar_sync(db, calendar, booking: dict, now_utc: datetime) -> None:
-    """Retry creating a Google Calendar event for a locally-confirmed pending_sync booking."""
-    start_utc = parse_utc(booking["start_ts"])
-    end_utc = parse_utc(booking["end_ts"])
-    summary = f"RoomBot: {booking['booker_name']}"
-    desc = f"Booked via RoomBot kiosk. Booking ID: {booking['id']}"
-    try:
-        event_id = await calendar.create_event(
-            booking["calendar_id"], summary, desc, start_utc, end_utc
-        )
-        db.update_booking_sync(booking["id"], event_id, "synced", now_utc)
-        db.log_event(
-            "external_calendar_reconciled",
-            booking_id=booking["id"],
-            room_id=booking["room_id"],
-            payload={"action": "retry_sync_succeeded", "calendar_event_id": event_id},
-            now_utc=now_utc,
-        )
-    except Exception as exc:
-        logger.warning("retry_calendar_sync failed for %s: %s", booking["id"], exc)
-
-
-async def reconcile_external_calendar_changes(db, calendar, now_utc: datetime) -> None:
-    """One-way reconciliation for upcoming CONFIRMED bookings created by RoomBot.
-
-    Google Calendar is source of truth: if an event was deleted externally, mark
-    local booking CANCELLED; if start/end changed, update local start_ts/end_ts.
-    """
-    if not hasattr(calendar, "get_event"):
-        return
-
-    upcoming = db.find_upcoming_confirmed_synced(now_utc)
-    for b in upcoming:
-        event_id = b.get("calendar_event_id")
-        if not event_id or event_id.startswith("local_"):
-            continue
-        try:
-            ev = await calendar.get_event(b["calendar_id"], event_id)
-        except Exception:
-            continue
-
-        if ev is None:
-            db.update_booking_status(b["id"], "CANCELLED", now_utc, expected_status="CONFIRMED")
-            db.log_event(
-                "external_calendar_reconciled",
-                booking_id=b["id"],
-                room_id=b["room_id"],
-                payload={"action": "deleted_externally"},
-                now_utc=now_utc,
-            )
-        else:
-            ext_start, ext_end = ev.start, ev.end
-            cur_start, cur_end = parse_utc(b["start_ts"]), parse_utc(b["end_ts"])
-            if ext_start != cur_start or ext_end != cur_end:
-                db.update_booking_times(b["id"], ext_start, ext_end, now_utc)
-                db.log_event(
-                    "external_calendar_reconciled",
-                    booking_id=b["id"],
-                    room_id=b["room_id"],
-                    payload={"action": "time_updated_externally"},
-                    now_utc=now_utc,
-                )
 
 
 async def scheduler_tick(db, calendar, notify, cfg, now_utc: datetime) -> None:
@@ -139,12 +75,7 @@ async def scheduler_tick(db, calendar, notify, cfg, now_utc: datetime) -> None:
         db.update_booking_status(b["id"], "COMPLETED", now_utc, expected_status="CHECKED_IN")
         db.log_event("booking_completed", booking_id=b["id"], room_id=b["room_id"], now_utc=now_utc)
 
-    # 5. Retry pending_sync bookings + reconcile external Google Calendar deletions
-    for b in db.find_pending_sync():
-        await retry_calendar_sync(db, calendar, b, now_utc)
-    await reconcile_external_calendar_changes(db, calendar, now_utc)
-
-    # 6. Prune old logs/sessions beyond retention window
+    # 5. Prune old logs/sessions beyond retention window
     db.prune_old_logs(now_utc, retention_days=cfg.LOG_RETENTION_DAYS)
 
 

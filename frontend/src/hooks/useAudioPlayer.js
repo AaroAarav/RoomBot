@@ -1,5 +1,34 @@
 import { useCallback, useRef, useState } from 'react';
 
+export function formatTextForSpeech(text) {
+  if (!text) return '';
+  let out = String(text);
+
+  // Replace time ranges like "4:00 PM–5:00 PM" or "4:00 PM - 5:00 PM" with "4 PM to 5 PM"
+  out = out.replace(
+    /(\d{1,2}):00\s*(AM|PM)\s*[–—-]\s*(\d{1,2}):00\s*(AM|PM)/gi,
+    '$1 $2 to $3 $4'
+  );
+  out = out.replace(
+    /(\d{1,2}(?::\d{2})?)\s*(AM|PM)\s*[–—-]\s*(\d{1,2}(?::\d{2})?)\s*(AM|PM)/gi,
+    (_, t1, ap1, t2, ap2) => `${t1.replace(/:00$/, '')} ${ap1} to ${t2.replace(/:00$/, '')} ${ap2}`
+  );
+  // Strip ":00" from standalone times like "4:00 PM" -> "4 PM"
+  out = out.replace(/\b(\d{1,2}):00\s*(AM|PM)\b/gi, '$1 $2');
+
+  // Spell out 4-digit PINs (e.g. "3389" -> "3, 3, 8, 9"), preserving 4-digit years like 2026 unless preceded by PIN/code
+  out = out.replace(
+    /(PIN|code)(\s+is|\s*[:#-])?\s*(\d)(\d)(\d)(\d)\b/gi,
+    (_, label, sep, d1, d2, d3, d4) => `${label}${sep || ' '}${d1}, ${d2}, ${d3}, ${d4}`
+  );
+  out = out.replace(/\b(\d)(\d)(\d)(\d)\b/g, (match, d1, d2, d3, d4) => {
+    if (d1 === '2' && d2 === '0') return match;
+    return `${d1}, ${d2}, ${d3}, ${d4}`;
+  });
+
+  return out;
+}
+
 export function useAudioPlayer() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
@@ -71,7 +100,8 @@ export function useAudioPlayer() {
     // Default TTS_PROVIDER=browser -> window.speechSynthesis
     if (text && typeof window !== 'undefined' && window.speechSynthesis) {
       try {
-        const utter = new SpeechSynthesisUtterance(text);
+        const spokenText = formatTextForSpeech(text);
+        const utter = new SpeechSynthesisUtterance(spokenText);
         utter.lang = language === 'hi' || language === 'hinglish' ? 'hi-IN' : 'en-IN';
         utter.rate = 1.02;
         utter.onstart = () => setIsPlaying(true);

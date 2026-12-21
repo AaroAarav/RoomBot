@@ -162,6 +162,51 @@ class Database:
         with self.connect() as conn:
             conn.executescript(DDL_STATEMENTS)
 
+    def seed_if_empty(self) -> bool:
+        """Idempotently seed default rooms and sample people if the rooms table is empty."""
+        with self.connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS c FROM rooms").fetchone()
+            if row and int(row["c"]) > 0:
+                return False
+
+            default_rooms = [
+                ("huddle-a", "Huddle A", 4, "local:huddle-a", json.dumps(["tv", "whiteboard"])),
+                ("boardroom-b", "Boardroom B", 8, "local:boardroom-b", json.dumps(["tv", "video_bar", "whiteboard"])),
+                ("studio-c", "Studio C", 12, "local:studio-c", json.dumps(["projector", "video_bar", "whiteboard"])),
+            ]
+            for rid, name, cap, cal_id, feats in default_rooms:
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO rooms (id, name, capacity, calendar_id, features_json, active)
+                    VALUES (?, ?, ?, ?, ?, 1)
+                    """,
+                    (rid, name, cap, cal_id, feats),
+                )
+
+            p_row = conn.execute("SELECT COUNT(*) AS c FROM people").fetchone()
+            if not p_row or int(p_row["c"]) == 0:
+                default_people = [
+                    ("Priya Sharma", json.dumps(["Priya S", "PS"]), "priya.sharma@roombot.local", None, "Engineering"),
+                    ("Priya Menon", json.dumps(["Priya M", "PM"]), "priya.menon@roombot.local", None, "Product"),
+                    ("Rohan Verma", json.dumps(["Rohan V", "RV"]), "rohan.verma@roombot.local", None, "Engineering"),
+                    ("Ananya Iyer", json.dumps(["Ananya I", "Ana"]), "ananya.iyer@roombot.local", None, "Design"),
+                    ("Vikram Rao", json.dumps(["Vikram R", "Vik"]), "vikram.rao@roombot.local", None, "Operations"),
+                    ("Neha Gupta", json.dumps(["Neha G"]), "neha.gupta@roombot.local", None, "Marketing"),
+                    ("Arjun Nair", json.dumps(["Arjun N"]), "arjun.nair@roombot.local", None, "Engineering"),
+                    ("Kavya Joshi", json.dumps(["Kavya J"]), "kavya.joshi@roombot.local", None, "Product"),
+                    ("Siddharth Patel", json.dumps(["Sid", "Siddharth P"]), "sid.patel@roombot.local", None, "Sales"),
+                    ("Meera Kulkarni", json.dumps(["Meera K"]), "meera.kulkarni@roombot.local", None, "People"),
+                ]
+                for full_name, aliases, email, tg_id, team in default_people:
+                    conn.execute(
+                        """
+                        INSERT OR IGNORE INTO people (full_name, aliases_json, email, telegram_chat_id, team)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (full_name, aliases, email, tg_id, team),
+                    )
+            return True
+
     def close(self) -> None:
         if self._persistent_conn is not None:
             self._persistent_conn.close()

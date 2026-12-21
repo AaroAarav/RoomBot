@@ -72,12 +72,18 @@ export default function TimePickerFallback({ isOpen, todaySchedule = [], onClose
 
   if (!isOpen) return null;
 
-  const activeIso = slots.some((s) => s.iso === selectedIso) ? selectedIso : slots[0]?.iso;
+  const activeSlot = slots.find((s) => s.iso === selectedIso) || slots[0];
+  const activeIso = activeSlot?.iso;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const namePart = name.trim() ? `, ${name.trim()}` : '';
-    onSubmit(`Book ${activeIso} for ${duration} min${namePart}`);
+    const trimmedName = name.trim();
+    const namePart = trimmedName ? `, ${trimmedName}` : '';
+    const structuredText = `Book ${activeIso} for ${duration} min${namePart}`;
+    const labelParts = [activeSlot?.label || 'Now', `${duration} min`];
+    if (trimmedName) labelParts.push(trimmedName);
+    const displayLabel = `Touch booking: ${labelParts.join(' · ')}`;
+    onSubmit({ structuredText, displayLabel });
   };
 
   return (
@@ -148,6 +154,10 @@ export default function TimePickerFallback({ isOpen, todaySchedule = [], onClose
             </label>
             <input
               type="text"
+              name="roombot-guest-name"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Enter name or tap quick-pick"

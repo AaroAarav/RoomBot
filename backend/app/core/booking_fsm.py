@@ -104,11 +104,13 @@ async def confirm_booking(
         )
         confirmed = db.get_booking(booking_id)
 
-    if notify is not None and confirmed and confirmed.get("person"):
+    if notify is not None and confirmed:
         try:
+            start_local = format_local_time(parse_utc(confirmed["start_ts"]))
+            end_local = format_local_time(parse_utc(confirmed["end_ts"]))
             await notify.send(
-                confirmed["person"],
-                f"Booked {confirmed['room_name']} ({confirmed['start_ts']} - {confirmed['end_ts']}). Cancel PIN: {cancel_code}",
+                confirmed.get("person") or {"full_name": confirmed["booker_name"]},
+                f"RoomBot Confirmed: {confirmed['room_name']} ({start_local} - {end_local}) for {confirmed['booker_name']}. Cancel PIN: {cancel_code}",
             )
         except Exception:
             pass
@@ -250,34 +252,57 @@ async def cancel_booking(
         now_utc=now_utc,
     )
 
-    if notify is not None and booking.get("person"):
+    if notify is not None:
         try:
-            await notify.send(booking["person"], f"Your booking in {booking['room_name']} was cancelled.")
+            await notify.send(
+                booking.get("person") or {"full_name": booking["booker_name"]},
+                f"RoomBot Cancelled: {booking['room_name']} booking for {booking['booker_name']} was cancelled.",
+            )
         except Exception:
             pass
 
     return db.get_booking(booking_id)
 
 
+def _ics_escape(value: str) -> str:
+    return (
+        str(value or "")
+        .replace("\\", "\\\\")
+        .replace(";", "\\;")
+        .replace(",", "\\,")
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+    )
+
+
 def generate_ics(booking: dict) -> str:
-    """Generate a standard RFC 5545 .ics calendar payload for local fallback mode."""
+    """Generate a strict RFC 5545 .ics calendar invite (CRLF line endings)."""
     start_dt = parse_utc(booking["start_ts"]).strftime("%Y%m%dT%H%M%SZ")
     end_dt = parse_utc(booking["end_ts"]).strftime("%Y%m%dT%H%M%SZ")
     created_dt = parse_utc(booking["created_at"]).strftime("%Y%m%dT%H%M%SZ")
     uid = f"{booking['id']}@roombot.local"
-    summary = f"RoomBot: {booking['booker_name']} ({booking['room_name']})"
+    room_name = _ics_escape(booking["room_name"])
+    booker_name = _ics_escape(booking["booker_name"])
+    summary = f"RoomBot: {room_name} ({booker_name})"
+    attendees_note = f" | Attendees: {booking['attendees']}" if booking.get("attendees") else ""
+    description = _ics_escape(
+        f"Room: {booking['room_name']} | Booked by: {booking['booker_name']}"
+        f"{attendees_note} | Status: {booking['status']} | Booking ID: {booking['id']}"
+    )
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//RoomBot//Meeting Room Kiosk//EN",
+        "PRODID:-//RoomBot//Kiosk//EN",
+        "CALSCALE:GREGORIAN",
+        "METHOD:PUBLISH",
         "BEGIN:VEVENT",
         f"UID:{uid}",
         f"DTSTAMP:{created_dt}",
         f"DTSTART:{start_dt}",
         f"DTEND:{end_dt}",
         f"SUMMARY:{summary}",
-        f"LOCATION:{booking['room_name']}",
-        f"DESCRIPTION:Booked via RoomBot kiosk. Booking ID: {booking['id']}",
+        f"LOCATION:{room_name}",
+        f"DESCRIPTION:{description}",
         "END:VEVENT",
         "END:VCALENDAR",
     ]
